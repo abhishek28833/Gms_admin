@@ -21,24 +21,50 @@ public class AuthInterceptor implements HandlerInterceptor {
         this.keycloakUserServiceInterface = keycloakUserServiceInterface;
     }
 
+//    @Override
+//    public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) throws Exception {
+//        String authHeader = request.getHeader("Authorization")!=null ? request.getHeader("Authorization"): request.getHeader("authorization");
+//
+//        if(authHeader == null){
+//            log.info("------> Null Authorization: " + request.getHeaderNames().toString());
+//            response.setStatus(401);
+//            throw new GmsExceptionHandler("GMS-102");
+//        }
+//
+//        String[] authHeaderValue = authHeader.split(" ");
+//        JsonObject userInfo = (JsonObject) keycloakUserServiceInterface.getUserInfoFromToken(authHeaderValue[0]);
+//        if(userInfo != null){
+//            request.setAttribute("userId",userInfo.get("sub").getAsString());
+//            return true;
+//        }else{
+//            response.setStatus(401);
+//            throw new GmsExceptionHandler("GMS-102");
+//        }
+//    }
+
     @Override
     public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) throws Exception {
-        String authHeader = request.getHeader("Authorization")!=null ? request.getHeader("Authorization"): request.getHeader("authorization");
 
-        if(authHeader == null){
-            log.info("------> Null Authorization: " + request.getHeaderNames().toString());
-            response.setStatus(401);
-            throw new GmsExceptionHandler("RP-102");
+        String authHeader = request.getHeader("Authorization") != null
+                ? request.getHeader("Authorization")
+                : request.getHeader("authorization");
+
+        // Missing auth header → GMS-106
+        if (authHeader == null) {
+            log.info("------> Null Authorization at: {}", request.getRequestURI());
+            throw new GmsExceptionHandler("GMS-106");
         }
 
         String[] authHeaderValue = authHeader.split(" ");
-        JsonObject userInfo = (JsonObject) keycloakUserServiceInterface.getUserInfoFromToken(authHeaderValue[0]);
-        if(userInfo != null){
-            request.setAttribute("userId",userInfo.get("sub").getAsString());
+        JsonObject userInfo = (JsonObject) keycloakUserServiceInterface
+                .getUserInfoFromToken(authHeaderValue[0]);
+
+        if (userInfo != null) {
+            request.setAttribute("userId", userInfo.get("sub").getAsString());
             return true;
-        }else{
-            response.setStatus(401);
-            throw new GmsExceptionHandler("RP-102");
+        } else {
+            // Invalid token → GMS-102
+            throw new GmsExceptionHandler("GMS-102");
         }
     }
 

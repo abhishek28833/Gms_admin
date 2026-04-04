@@ -7,9 +7,9 @@ server:
 
 spring:
     datasource:
-        url: jdbc:postgresql://pg-517b35c-gms-99f3.l.aivencloud.com:21621/defaultdb?ssl=require&user=avnadmin&password=AVNS_gvPc5Y3fNojWp-aQNIs 
-        username: avnadmin
-        password: AVNS_gvPc5Y3fNojWp-aQNIs
+        url: jdbc:postgresql://interchange.proxy.rlwy.net:18822/railway?ssl=require&user=postgres&password=lhHgmkcUdlDBWTFdOElULTsLCEkLGQju&TimeZone=UTC
+        username: postgres
+        password: lhHgmkcUdlDBWTFdOElULTsLCEkLGQju
         driver-class-name: org.postgresql.Driver
 
     jpa:
@@ -18,7 +18,7 @@ spring:
         show-sql: true
 
     flyway:
-        url: jdbc:postgresql://pg-517b35c-gms-99f3.l.aivencloud.com:21621/defaultdb?ssl=require&user=avnadmin&password=AVNS_gvPc5Y3fNojWp-aQNIs
+        url: jdbc:postgresql://interchange.proxy.rlwy.net:18822/railway?ssl=require&user=postgres&password=lhHgmkcUdlDBWTFdOElULTsLCEkLGQju&TimeZone=UTC
         locations: classpath:db/migration
         baselineOnMigrate: true
         table: gms_schema_migration
@@ -26,16 +26,18 @@ spring:
         sql-migration-prefix: V
         sql-migration-suffix: .sql
 
-    redis:
-        host: localhost
-        port: 6379
-        timeout: 60000
+    data:
+        redis:
+            host: centerbeam.proxy.rlwy.net
+            port: 28265
+            password: ukOEpdBquKAykLpmBfpHJXmqiTgAfKjy
+            timeout: 60000
 
     security:
         oauth2:
             resourceserver:
                 jwt:
-                    issuer-uri: http://localhost:8080/realms/my-app-realm
+                    issuer-uri: https://gms-keycloak-prod.up.railway.app/
     app:
         jwtExpirationMs: 30000
         jwtSecret: asndsnblskjnb123253266w423tw32tw4kvn4kdg4tll4
@@ -52,15 +54,39 @@ logging:
             flywaydb: DEBUG
 
 keycloak:
-    baseUrl: http://localhost:8080
+    baseUrl: https://gms-keycloak-prod.up.railway.app
     realm: my-backend-realm
     client_id: my-backend-service
-    client_secret: ZLc0WTKR7umQYIIjpxPlPAnZ9S68vAOp
+    client_secret: aw3GW3dvQ5w4Tt2v3Ynm7NnbZoP80M9N
     client_uuid: 1817f53d-c79d-4280-a2d1-4d4d8d764646
     roles:
         user: USER
         owner: ADMIN
 
+brevo:
+    api-key: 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
+    from-email: gms.kopa@gmail.com
+    from-name: Govardhan Prasad Munnu Kummar Sarraf
+    otp-template:
+        subject: "Your OTP for verification"
+        expiry-minutes: 5
+
+fast2sms:
+    api-key: UkhaSPLyspeFHN6G7l9bc3IRiuBDgf4TwA0djMC5O2VzqYmJrt5LIVSPTRsyr8jEFMl0uCn4m3hkavDX
+    sender-id: GMS
+    message: "Your OTP for verification is {otp}. Valid for 5 minutes. Do not share with anyone."
+    otp-expiry-minutes: 5
+
+#msg91:
+#    auth-key: 504352AJVxgcj9U69c96c99P1
+#    sender-id: GMS
+#    template-id: 69c96b3d7dbae201cd0aade3
+#    otp-expiry-minutes: 5
+#    route: 4
+
+
 other:
     env: local
     authKey: smg
+    sms-mock-enabled: true
+    email-mock-enable: true

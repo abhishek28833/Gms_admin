@@ -1,5 +1,6 @@
 package com.admin.service.otp;
 
+import com.admin.exceptions.GmsExceptionHandler;
 import com.admin.model.dto.OtpCache;
 import com.admin.model.dto.SignupCache;
 import com.admin.model.dto.VerifyOtpRequest;
@@ -21,28 +22,39 @@ public class OtpVerificationService {
 
     public void verifyOtps(VerifyOtpRequest request) {
 
-        SignupCache cache = redisService.get(RedisKeys.signup(request.getEmail()), SignupCache.class);
+        // 1. Load signup cache
+        SignupCache cache = redisService.get(
+                RedisKeys.signup(request.getEmail()), SignupCache.class);
 
         if (cache == null) {
-            throw new RuntimeException("Signup session expired. Please signup again.");
+            throw new GmsExceptionHandler("GMS-109"); // session expired
         }
 
-        if(!cache.isEmailVerified()) verifyEmailOtp(request.getEmail(), request.getEmailOtp(), cache);
-
-        if(!cache.isPhoneVerified()) verifyPhoneOtp(request.getPhone(), request.getPhoneOtp(), cache);
-
-        if(!cache.isEmailVerified() || !cache.isPhoneVerified()){
-            throw new RuntimeException(" kindly verify email and phone both ");
+        // 2. Verify OTPs
+        if (!cache.isEmailVerified()) {
+            verifyEmailOtp(request.getEmail(), request.getEmailOtp(), cache);
         }
 
+        if (!cache.isPhoneVerified()) {
+            verifyPhoneOtp(request.getPhone(), request.getPhoneOtp(), cache);
+        }
+
+        // 3. Check both verified
+        if (!cache.isEmailVerified() || !cache.isPhoneVerified()) {
+            throw new GmsExceptionHandler("GMS-110");
+        }
+
+        // 4. Create user in Keycloak + assign role
         try {
-            keycloakUserServiceInterface.registerUser(cache.getSignupData(),"user");
-        } catch (JsonProcessingException e) {
-            log.info(" ================ERROR WHILE REGISTER A USER==================================");
-            throw new RuntimeException(e);
+            keycloakUserServiceInterface.registerUser(cache.getSignupData(), "USER");
+        } catch (Exception e) {
+            log.error("User registration failed: {}", e.getMessage());
+            throw new GmsExceptionHandler("GMS-501"); // user creation failed
         }
 
-        redisService.delete(request.getEmail());
+        redisService.delete(RedisKeys.signup(request.getEmail()));     // signup cache
+        redisService.delete(RedisKeys.emailOtp(request.getEmail()));   // email OTP
+        redisService.delete(RedisKeys.phoneOtp(request.getPhone()));   // phone OTP
     }
 
     private void verifyEmailOtp(String email, String otp, SignupCache cache) {

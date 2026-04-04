@@ -27,4 +27,6 @@ public interface KeycloakUserServiceInterface {
 
     public void logout(String refreshToken);
 
+    public boolean checkUserAlreadyExists(String username, String email);
+
 }

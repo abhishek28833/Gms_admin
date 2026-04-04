@@ -2,6 +2,7 @@ package com.admin.service.keycloak;
 
 import com.admin.controller.base.BaseController;
 import com.admin.controller.base.GlobalApiResponse;
+import com.admin.exceptions.GmsExceptionHandler;
 import com.admin.model.dto.CredentialRepresentationDto;
 import com.admin.model.dto.SignInRequestDto;
 import com.admin.model.dto.SignUpRequestDto;
@@ -46,88 +47,129 @@ public class KeycloakUserService implements KeycloakUserServiceInterface {
     }
 
 
-    private String getKeyclockadminToken(){
-        try{
-            String url = keycloak.getServerUrl() + "/realms/" + keycloak.getRealm() + "/protocol/openid-connect/token";
-            HttpHeaders headers = new HttpHeaders();
-            headers.setContentType(MediaType.APPLICATION_FORM_URLENCODED);
-            MultiValueMap<String, String> requestBody = new LinkedMultiValueMap<>();
-//            JsonObject requestBody = new JsonObject();
-            requestBody.add("grant_type",keycloak.getGrant_type());
-            requestBody.add("client_id",keycloak.getClient_id());
-            requestBody.add("client_secret",keycloak.getClient_secret());
-            requestBody.add("scope",keycloak.getScope());
-            GlobalApiResponse apiResponse = customApiCalls.makePostRequest(url,requestBody,headers);
-            if(!apiResponse.isStatus()){
-                log.info("GetKeycloak token api fails. ");
-                throw new RuntimeException("GetKeycloak token api fails. ");
-            }
+    private String getKeycloakAdminToken() {
 
-            String responseString = apiResponse.getData().toString();;
+        log.info("[Keycloak] Requesting admin token for client: {}", keycloak.getClient_id());
 
-            JsonNode accessToken;
-            try {
-                accessToken = objectMapper.readTree(responseString);
-            }catch (JsonProcessingException e){
-                throw new RuntimeException("Json Process exception.");
-            }
-            if(accessToken.get("access_token") != null) return accessToken.get("access_token").asText();
-            else throw new RuntimeException("No access Token Found. ");
+        String url = keycloak.getServerUrl()
+                + "/realms/" + keycloak.getRealm()
+                + "/protocol/openid-connect/token";
 
+        log.debug("[Keycloak] Token URL: {}", url);
+
+        HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(MediaType.APPLICATION_FORM_URLENCODED);
+
+        MultiValueMap<String, String> requestBody = new LinkedMultiValueMap<>();
+        requestBody.add("grant_type", "client_credentials");
+        requestBody.add("client_id", keycloak.getClient_id());
+        requestBody.add("client_secret", keycloak.getClient_secret());
+
+        GlobalApiResponse apiResponse;
+
+        try {
+            apiResponse = customApiCalls.makePostRequest(url, requestBody, headers);
         } catch (Exception e) {
-            throw new RuntimeException(e);
+            log.error("[Keycloak] Failed to call token endpoint: {}", e.getMessage());
+            throw new GmsExceptionHandler("GMS-502");
         }
 
+        if (!apiResponse.isStatus()) {
+            log.error("[Keycloak] Token endpoint returned failure response: {}",
+                    apiResponse.getMessage());
+            throw new GmsExceptionHandler("GMS-502");
+        }
 
+        String responseString = apiResponse.getData().toString();
+        log.debug("[Keycloak] Token response received, parsing access token");
+
+        JsonNode tokenNode;
+        try {
+            tokenNode = objectMapper.readTree(responseString);
+        } catch (JsonProcessingException e) {
+            log.error("[Keycloak] Failed to parse token response JSON: {}", e.getMessage());
+            throw new GmsExceptionHandler("GMS-502");
+        }
+
+        JsonNode accessTokenNode = tokenNode.get("access_token");
+        if (accessTokenNode == null || accessTokenNode.isNull()) {
+            log.error("[Keycloak] Token response does not contain access_token field. " +
+                    "Response keys: {}", tokenNode.fieldNames());
+            throw new GmsExceptionHandler("GMS-502");
+        }
+
+        String accessToken = accessTokenNode.asText();
+
+        if (accessToken.isBlank()) {
+            log.error("[Keycloak] access_token is blank in response");
+            throw new GmsExceptionHandler("GMS-502");
+        }
+
+        log.info("[Keycloak] Admin token fetched successfully for realm: {}",
+                keycloak.getRealm());
+
+        return accessToken;
     }
 
-    public void createUser(SignUpRequestDto dto){
-        String url = keycloak.getServerUrl() + "/admin/realms/" + keycloak.getRealm() + "/users";
+    public void createUser(SignUpRequestDto dto) {
+
+        log.info("[Keycloak] Creating user with username: {}", dto.getUsername());
+
+        String url = keycloak.getServerUrl()
+                + "/admin/realms/" + keycloak.getRealm() + "/users";
+
         HttpHeaders headers = new HttpHeaders();
-        headers.setBearerAuth(getKeyclockadminToken());
+        headers.setBearerAuth(getKeycloakAdminToken());
 
-        KeycloakUserRepresentationDto user = keycloakUserMapper.toUserRepresentation(dto);
+        KeycloakUserRepresentationDto user = keycloakUserMapper
+                .toUserRepresentation(dto);
 
+        log.debug("[Keycloak] User payload: username={} email={}",
+                dto.getUsername(), dto.getEmail());
 
-        GlobalApiResponse response = customApiCalls.makePostRequest(url,user,headers);
+        GlobalApiResponse response = customApiCalls.makePostRequest(url, user, headers);
 
-        if (!response.isStatus())
-            throw new RuntimeException("User creation failed");
+        if (!response.isStatus()) {
+            log.error("[Keycloak] User creation failed for username: {} — response: {}",
+                    dto.getUsername(), response.getMessage());
+            throw new GmsExceptionHandler("GMS-501");
+        }
 
-//        String userId = CreatedResponseUtil.getCreatedId(response);
-
-
-//        return userId;
+        log.info("[Keycloak] User created successfully with username: {} ",
+                dto.getUsername());
     }
 
 
     @Transactional
-    public JsonNode registerUser(SignUpRequestDto requestDto, String role) throws JsonProcessingException {
+    public JsonNode registerUser(SignUpRequestDto requestDto, String role)
+            throws JsonProcessingException {
 
+        // 1. Create user in Keycloak
         createUser(requestDto);
 
+        // 2. Get the created user's ID
         GlobalApiResponse response = getUserId(requestDto.getUsername());
-
-        log.info("response of userDetail: " + response.toString());
         String jsonString = response.getData().toString();
         JsonNode jsonNode = objectMapper.readTree(jsonString);
 
-        if(jsonNode.has("error")){
-            return jsonNode;
+        if (jsonNode.has("error")) {
+            throw new GmsExceptionHandler("GMS-501");
         }
 
         String userId = jsonNode.get(0).get("id").asText();
 
-//        String roleId = getRoleIdByName(role).toString();
+        String roleId = getRoleIdByName(role).toString();
+        assignRole(userId, roleId, role);
 
-//        assignRole(userId,roleId,role);
+        log.info("User created and role assigned: userId={} role={}", userId, role);
+
         return jsonNode;
     }
 
     public List<JsonNode> getAssignedRolesOfUser(String userId){
         String url = keycloak.getServerUrl() + "/admin/realms/" + keycloak.getRealm() + "/users/" + userId + "/role-mapping/realm";
         HttpHeaders headers = new HttpHeaders();
-        headers.setBearerAuth(getKeyclockadminToken());
+        headers.setBearerAuth(getKeycloakAdminToken());
         GlobalApiResponse response = customApiCalls.makeGetRequest(url,headers);
         if(!response.isStatus()){
             log.info("Unable to get role details of userId :"+ userId);
@@ -150,7 +192,7 @@ public class KeycloakUserService implements KeycloakUserServiceInterface {
     public String getRoleIdByName(String roleName){
         String url = keycloak.getServerUrl() + "/admin/realms/" + keycloak.getRealm() + "/roles/" + roleName;
         HttpHeaders headers = new HttpHeaders();
-        headers.setBearerAuth(getKeyclockadminToken());
+        headers.setBearerAuth(getKeycloakAdminToken());
         GlobalApiResponse response = customApiCalls.makeGetRequest(url,headers);
         if(!response.isStatus()){
             log.info("Unable to get role details. ");
@@ -172,7 +214,7 @@ public class KeycloakUserService implements KeycloakUserServiceInterface {
     private boolean assignRole(String userId, String roleId, String roleName){
         String url =  keycloak.getServerUrl() +  "/admin/realms/" + keycloak.getRealm() + "/users/" + userId + "/role-mappings/realm";
         HttpHeaders headers = new HttpHeaders();
-        headers.setBearerAuth(getKeyclockadminToken());
+        headers.setBearerAuth(getKeycloakAdminToken());
 //        headers.setContentType(MediaType.APPLICATION_JSON);
         Map<String, Object> requestBody = new HashMap<>();
         requestBody.put("id", roleId);
@@ -190,7 +232,7 @@ public class KeycloakUserService implements KeycloakUserServiceInterface {
     public GlobalApiResponse getUserId(String userName) {
         String url = keycloak.getServerUrl() + "/admin/realms/" + keycloak.getRealm() + "/users?username=" + userName + "&exact=true";
         HttpHeaders headers = new HttpHeaders();
-        headers.setBearerAuth(getKeyclockadminToken());
+        headers.setBearerAuth(getKeycloakAdminToken());
 
         GlobalApiResponse response = customApiCalls.makeGetRequest(url,headers);
         if(!response.isStatus()){
@@ -339,5 +381,54 @@ public class KeycloakUserService implements KeycloakUserServiceInterface {
             throw new RuntimeException("Logout api fails. ");
         }
 
+    }
+
+    public boolean checkUserAlreadyExists(String username, String email) {
+
+        // 1. Check by username
+        String usernameUrl = keycloak.getServerUrl() + "/admin/realms/" + keycloak.getRealm()
+                + "/users?username=" + username + "&exact=true";
+
+        // 2. Check by email
+        String emailUrl = keycloak.getServerUrl() + "/admin/realms/" + keycloak.getRealm()
+                + "/users?email=" + email + "&exact=true";
+
+        HttpHeaders headers = new HttpHeaders();
+        headers.setBearerAuth(getKeycloakAdminToken());
+
+        try {
+            // Check username exists
+            GlobalApiResponse usernameResponse = customApiCalls.makeGetRequest(usernameUrl, headers);
+            if (usernameResponse.isStatus() && isNonEmptyList(usernameResponse.getData())) {
+                log.info("User already exists with username: {}", username);
+                return true;
+            }
+
+            // Check email exists
+            GlobalApiResponse emailResponse = customApiCalls.makeGetRequest(emailUrl, headers);
+            if (emailResponse.isStatus() && isNonEmptyList(emailResponse.getData())) {
+                log.info("User already exists with email: {}", email);
+                return true;
+            }
+
+            return false;
+
+        } catch (Exception e) {
+            log.error("Error checking user existence in Keycloak: {}", e.getMessage());
+            throw new GmsExceptionHandler("GMS-501");
+        }
+    }
+
+    // Helper to check if Keycloak returned a non-empty list
+    private boolean isNonEmptyList(Object data) {
+        if (data == null) return false;
+        if (data instanceof java.util.List<?> list) {
+            return !list.isEmpty();
+        }
+        // handle if data is a JSON string
+        if (data instanceof String str) {
+            return !str.equals("[]") && !str.isBlank();
+        }
+        return false;
     }
 }

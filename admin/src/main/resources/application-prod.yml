@@ -28,8 +28,9 @@ spring:
     sql-migration-suffix: .sql
 
   redis:
-    host: localhost
-    port: 6379
+    host: centerbeam.proxy.rlwy.net
+    port: 28265
+    password: ukOEpdBquKAykLpmBfpHJXmqiTgAfKjy
     timeout: 60000
 
   security:

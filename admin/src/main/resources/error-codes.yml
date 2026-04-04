@@ -2,19 +2,77 @@ error-codes:
   default:
     message: We are facing a technical issue. Please wait while we resolve it.
     http-status: 500
-  RP-101:
+
+  # Auth errors
+  GMS-101:
     message: Validation Error.
     http-status: 400
-  RP-102:
+  GMS-102:
     message: Unauthorized
     http-status: 401
-  RP-103:
+  GMS-103:
     message: Uploaded file size is large
-    http-code: 500
-  RP-104:
-    message: unsupported media type
-    http-code: 500
-  RP-105:
+    http-status: 500
+  GMS-104:
+    message: Unsupported media type
+    http-status: 415
+  GMS-105:
     message: File can't be null or empty.
-    http-code: 400
+    http-status: 400
 
+  # Token errors
+  GMS-106:
+    message: Authorization header is missing.
+    http-status: 401
+  GMS-107:
+    message: Token has expired.
+    http-status: 401
+  GMS-108:
+    message: Access denied - insufficient permissions.
+    http-status: 403
+  GMS-109:
+    message: Signup session expired. Please initiate signup again.
+    http-status: 400
+  GMS-110:
+    message: OTP verification incomplete. Both email and phone must be verified.
+    http-status: 400
+
+
+  # Resource errors
+  GMS-201:
+    message: Resource not found.
+    http-status: 404
+  GMS-202:
+    message: User already exists with this email or phone.
+    http-status: 409
+
+  # Business logic errors
+  GMS-301:
+    message: Invalid OTP.
+    http-status: 400
+  GMS-302:
+    message: OTP has expired.
+    http-status: 400
+  GMS-303:
+    message: User already verified.
+    http-status: 400
+  GMS-304:
+    message: User not found.
+    http-status: 404
+  GMS-305:
+    message: Account is disabled.
+    http-status: 403
+
+  GMS-501:
+    message: User creation failed. Please try again.
+    http-status: 500
+  GMS-502:
+    message: Failed to authenticate with identity provider. Please try again.
+    http-status: 503
+
+  GMS-601:
+    message: Failed to send OTP email. Please try again.
+    http-status: 503
+  GMS-602:
+    message: Failed to send OTP SMS. Please try again.
+    http-status: 503

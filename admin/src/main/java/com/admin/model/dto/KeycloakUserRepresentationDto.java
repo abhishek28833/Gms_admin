@@ -27,6 +27,7 @@ public class KeycloakUserRepresentationDto {
     private Long createdTimestamp;
 
     private Map<String, List<String>> attributes;
+    private List<String> realmRoles;
 
     private List<CredentialRepresentationDto> credentials;
 }

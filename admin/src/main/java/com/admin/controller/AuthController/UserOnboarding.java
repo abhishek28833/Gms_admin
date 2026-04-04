@@ -3,6 +3,7 @@ package com.admin.controller.AuthController;
 
 import com.admin.controller.base.BaseController;
 import com.admin.controller.base.GlobalApiResponse;
+import com.admin.exceptions.GmsExceptionHandler;
 import com.admin.model.dto.SignInRequestDto;
 import com.admin.model.dto.SignUpRequestDto;
 import com.admin.model.dto.SignupCache;
@@ -42,21 +43,30 @@ public class UserOnboarding {
     private final RedisService redisService;
     private final OtpService otpService;
     private final OtpVerificationService otpVerificationService;
+    private final KeycloakUserServiceInterface keycloakUserServiceInterface;
 
     ObjectMapper objectMapper = new ObjectMapper();
 
-    public UserOnboarding(KeycloakUserService keycloakUserService, UserDetailRepo userDetailRepo, BaseController baseController, RedisService redisService, OtpService otpService, OtpVerificationService otpVerificationService) {
+    public UserOnboarding(KeycloakUserService keycloakUserService, UserDetailRepo userDetailRepo, BaseController baseController, RedisService redisService, OtpService otpService, OtpVerificationService otpVerificationService, KeycloakUserServiceInterface keycloakUserServiceInterface) {
         this.keycloakUserService = keycloakUserService;
         this.userDetailRepo = userDetailRepo;
         this.baseController = baseController;
         this.redisService = redisService;
         this.otpService = otpService;
         this.otpVerificationService = otpVerificationService;
+        this.keycloakUserServiceInterface = keycloakUserServiceInterface;
     }
 
 
     @PostMapping("/signup/initiate")
     public ResponseEntity<GlobalApiResponse> initiateSignup(@Valid @RequestBody SignUpRequestDto dto) {
+
+        boolean exists = keycloakUserServiceInterface
+                .checkUserAlreadyExists(dto.getUsername(), dto.getEmail());
+
+        if (exists) {
+            throw new GmsExceptionHandler("GMS-202");
+        }
 
         SignupCache cache = SignupCache.builder()
                 .signupData(dto)
@@ -240,6 +250,33 @@ public class UserOnboarding {
                         .build()
         );
     }
+
+    @PostMapping("/resend/emial-otp")
+    public ResponseEntity<GlobalApiResponse> resentEmailOtp(@RequestBody String email){
+        otpService.sendEmailOtp(email);
+        return ResponseEntity.ok(
+                GlobalApiResponse.builder()
+                        .statusCode(HttpStatus.OK.value())
+                        .status(true)
+                        .message("email OTP send successfully")
+                        .data(null)
+                        .build()
+        );
+    }
+
+    @PostMapping("/resend/phone-otp")
+    public ResponseEntity<GlobalApiResponse> resentmobileOtp(@RequestBody String phone){
+        otpService.sendPhoneOtp(phone);
+        return ResponseEntity.ok(
+                GlobalApiResponse.builder()
+                        .statusCode(HttpStatus.OK.value())
+                        .status(true)
+                        .message("phone OTP send successfully")
+                        .data(null)
+                        .build()
+        );
+    }
+
 
 
 

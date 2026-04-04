@@ -43,7 +43,7 @@ public class AddProductService {
         // Validate file type
         if(addProduct.getReceiptFile() == null || addProduct.getReceiptFile().getContentType() == null) {
             String errorMessage = "File is null or the content type is null ";
-            throw new GmsExceptionHandler("RP-105");
+            throw new GmsExceptionHandler("GMS-105");
 //            throw new IllegalArgumentException("File is null or the content type is null ");
         }
 
@@ -56,12 +56,12 @@ public class AddProductService {
 
         if(fileSize > maxFileSizeStored){
             String errorMessage = "Uploaded file size should be less than " + maxFileSize + ".";
-            throw new GmsExceptionHandler(errorMessage,"RP-103");
+            throw new GmsExceptionHandler(errorMessage,"GMS-103");
         }
 
         String fileExtension = getFileExtension(addProduct.getReceiptFile().getOriginalFilename());
         if(!allowedExtensions.contains(fileExtension)){
-            throw new GmsExceptionHandler("RP-104");
+            throw new GmsExceptionHandler("GMS-104");
         }
 
         // Create directory if not exists
