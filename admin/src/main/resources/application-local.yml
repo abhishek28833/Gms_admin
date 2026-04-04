@@ -84,6 +84,9 @@ fast2sms:
 #    otp-expiry-minutes: 5
 #    route: 4
 
+cors:
+    allowed-origins: http://localhost:3000,http://localhost:5173
+
 
 other:
     env: local

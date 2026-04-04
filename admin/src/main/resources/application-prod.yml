@@ -1,68 +1,85 @@
 server:
-  port: ${PORT}
-  error:
-    include-message: always
-    include-binding-errors: always
+  port: ${PORT:8080}
   forward-headers-strategy: framework
-
 
 spring:
   datasource:
-    url: jdbc:postgresql://pg-517b35c-gms-99f3.l.aivencloud.com:21621/defaultdb?ssl=require&user=avnadmin&password=AVNS_gvPc5Y3fNojWp-aQNIs
-    username: avnadmin
-    password: AVNS_gvPc5Y3fNojWp-aQNIs
+    url: ${DB_URL}
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
     driver-class-name: org.postgresql.Driver
 
   jpa:
     database-platform: org.hibernate.dialect.PostgreSQLDialect
-    hibernate.ddl-auto: none
+    hibernate:
+      ddl-auto: none
     show-sql: true
 
   flyway:
-    url: jdbc:postgresql://pg-517b35c-gms-99f3.l.aivencloud.com:21621/defaultdb?ssl=require&user=avnadmin&password=AVNS_gvPc5Y3fNojWp-aQNIs
+    url: ${FLYWAY_URL}
     locations: classpath:db/migration
-    baselineOnMigrate: true
+    baseline-on-migrate: true
     table: gms_schema_migration
     out-of-order: true
     sql-migration-prefix: V
     sql-migration-suffix: .sql
 
-  redis:
-    host: centerbeam.proxy.rlwy.net
-    port: 28265
-    password: ukOEpdBquKAykLpmBfpHJXmqiTgAfKjy
-    timeout: 60000
+  data:
+    redis:
+      host: ${REDIS_HOST}
+      port: ${REDIS_PORT}
+      password: ${REDIS_PASSWORD}
+      timeout: 60000
 
   security:
     oauth2:
       resourceserver:
-       jwt:
-          issuer-uri: ${SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_ISSUER_URI}
-  app:
-    jwtExpirationMs: 30000
-    jwtSecret: asndsnblskjnb123253266w423tw32tw4kvn4kdg4tll4
+        jwt:
+          issuer-uri: ${KEYCLOAK_ISSUER_URI}
 
   mvc:
     pathmatch:
-      matching-strategy: path_pattern_parser     # used to match the Url path sent to the controller
+      matching-strategy: path_pattern_parser
 
+  app:
+    jwtExpirationMs: ${JWT_EXPIRATION_MS:30000}
+    jwtSecret: ${JWT_SECRET}
 
 logging:
   level:
     org:
       springframework: INFO
-      flywaydb: DEBUG
+      flywaydb: INFO   # reduce noise in prod
 
 keycloak:
   baseUrl: ${KEYCLOAK_BASE_URL}
   realm: ${KEYCLOAK_REALM}
   client_id: ${KEYCLOAK_CLIENT_ID}
   client_secret: ${KEYCLOAK_CLIENT_SECRET}
-  client_uuid: 1817f53d-c79d-4280-a2d1-4d4d8d764646
+  client_uuid: ${KEYCLOAK_CLIENT_UUID}
   roles:
     user: USER
     owner: ADMIN
 
+brevo:
+  api-key: ${BREVO_API_KEY}
+  from-email: ${BREVO_FROM_EMAIL}
+  from-name: ${BREVO_FROM_NAME}
+  otp-template:
+    subject: ${BREVO_OTP_SUBJECT:Your OTP for verification}
+    expiry-minutes: ${BREVO_OTP_EXPIRY:5}
+
+fast2sms:
+  api-key: ${FAST2SMS_API_KEY}
+  sender-id: ${FAST2SMS_SENDER_ID:GMS}
+  message: ${FAST2SMS_MESSAGE:Your OTP is {otp}}
+  otp-expiry-minutes: ${FAST2SMS_EXPIRY:5}
+
+cors:
+  allowed-origins: ${CORS_ALLOWED_ORIGINS}
+
 other:
   env: prod
-  authKey: smg
+  authKey: ${APP_AUTH_KEY}
+  sms-mock-enabled: ${SMS_MOCK_ENABLED:true}
+  email-mock-enable: ${EMAIL_MOCK_ENABLED:true}
