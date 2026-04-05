@@ -33,10 +33,10 @@ build/
 .vscode/
 
 # Local config with secrets
-**/src/main/resources/application-local.yml
-**/src/main/resources/application-local.properties
-**/src/main/resources/application-dev.yml
-**/src/main/resources/application-dev.properties
+src/main/resources/application-local.yml
+src/main/resources/application-local.properties
+src/main/resources/application-dev.yml
+src/main/resources/application-dev.properties
 
 
 
