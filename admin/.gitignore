@@ -43,3 +43,14 @@ src/main/resources/application-dev.properties
 # Environment files
 .env
 .env.local
+
+# All environment-specific configs with potential secrets
+src/main/resources/application-local*.yml
+src/main/resources/application-dev*.yml
+src/main/resources/application-test*.yml
+
+# Secret key files
+*.pem
+*.key
+*.p12
+*.jks
